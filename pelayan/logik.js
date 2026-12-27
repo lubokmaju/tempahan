@@ -251,6 +251,14 @@ export function buatPanggil({ db, stor, garam }) {
     if (!await db('tb_status', { p_no: String(q.no), p_lama: STATUS, p_status: q.status, p_cara: q.cara === 'Tunai' ? 'Tunai' : 'Online', p_oleh: 'Admin' })) tolak('Order tak dijumpai');
     return data();
   }
+  /* hanya order berstatus Batal boleh dipadam, dan ia tak boleh dikembalikan */
+  async function padam(q) {
+    if (!Array.isArray(q.no) || !q.no.length || q.no.length > 500) tolak('Pilih order untuk dipadam');
+    const h = await db('tb_padam', { p_no: q.no.map(String) });
+    if (!h.bil) tolak('Hanya order yang dah dibatalkan boleh dipadam');
+    for (const l of h.resit) await stor.buang('resit', l).catch(x => console.error(x));
+    return data();
+  }
   /* order yang dihantar dengan rumah 'Belum tahu': admin tetapkan rumahnya kemudian */
   async function rumah(q) {
     if (q.rumah === BELUM || !RUMAH.includes(q.rumah)) tolak('Pilih rumah sukan');
@@ -352,7 +360,7 @@ export function buatPanggil({ db, stor, garam }) {
 
   /* ---------- satu pintu masuk. Masuk dan keluar sebagai teks JSON. ---------- */
   const AWAM = { info, galeri, hantar, semak, resit, masuk, kod, guruMasuk }, GURU = { guruData, guruTanda };
-  const ADMIN = { data, eksport, status, rumah, borang, barang, onoff, guru, tetapan, qr, slaid, baru, kata, gambar, keluar };
+  const ADMIN = { data, eksport, status, padam, rumah, borang, barang, onoff, guru, tetapan, qr, slaid, baru, kata, gambar, keluar };
   return async function panggil(teks, alamat) {
     try {
       if (String(teks || '').length > 9e6) tolak('Fail terlalu besar');

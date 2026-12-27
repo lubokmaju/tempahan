@@ -123,6 +123,14 @@ create function public.tb_rumah(p_no text, p_belum text, p_rumah text) returns v
   where i.order_id = o.id and k.kini and o.no = p_no and starts_with(i.saiz, p_belum || ' ')
 $$;
 
+-- padam order yang dah dibatalkan sahaja (barangnya ikut terpadam). Pulangkan laluan resit supaya failnya boleh dibuang.
+create function public.tb_padam(p_no text[]) returns jsonb language sql set search_path = '' as $$
+  with b as (
+    delete from public.tb_order o using public.tb_pusingan k
+    where k.id = o.pusingan_id and k.kini and o.status = 'Batal' and o.no = any (p_no) returning o.resit
+  ) select jsonb_build_object('bil', count(*), 'resit', coalesce(jsonb_agg(resit) filter (where resit <> ''), '[]')) from b
+$$;
+
 create function public.tb_buka(p_buka boolean) returns void language sql set search_path = '' as $$
   update public.tb_pusingan set buka = p_buka where kini
 $$;
