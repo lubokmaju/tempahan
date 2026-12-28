@@ -7,7 +7,7 @@ const SAIZ = {
 const JADUAL_SAIZ = ['seluar', 'kids', 'dewasa', 'muslimah'], UNTUK_ASAL = 'Tahun 1 2027', HAD_SLAID = 15;
 const CARTA = ['pendek', 'polo', 'polo-panjang', 'panjang', 'seluar', 'tali', 'tag', 'sukan-pendek', 'sukan-panjang', 'tiada'];
 const BELUM = 'Belum tahu', RUMAH = ['Ruby', 'Sapphire', 'Emerald', 'Zircon', BELUM];
-const ASAL = { untuk: UNTUK_ASAL, kelas: [], tutup: '', bank: '', akaun: '', nama: '', qr: '', slaid: [], jadual: ['seluar', 'kids', 'dewasa'], barang: [] };
+const ASAL = { untuk: UNTUK_ASAL, kelas: [], tutup: '', bank: '', akaun: '', nama: '', qr: '', online: false, slaid: [], jadual: ['seluar', 'kids', 'dewasa'], barang: [] };
 
 const tolak = (mesej, kod = 'tolak') => { throw Object.assign(new Error(mesej), { kod }); };
 /* Buang aksara kawalan, dan tanda di depan yang Excel boleh baca sebagai formula. */
@@ -96,7 +96,8 @@ export function buatPanggil({ db, stor, garam }) {
   }
 
   /* ---------- untuk ibu bapa ---------- */
-  const bayar = s => ({ bank: s.t.bank, akaun: s.t.akaun, nama: s.t.nama, qr: s.t.qr && stor.awam(s.t.qr), tunai: !!s.guru });
+  /* online: bank, QR dan resit. Kalau tutup, bayaran tunai sahaja dan akaun tak dihantar. */
+  const bayar = s => s.t.online ? { online: true, bank: s.t.bank, akaun: s.t.akaun, nama: s.t.nama, qr: s.t.qr && stor.awam(s.t.qr), tunai: !!s.guru } : { online: false };
   async function info() {
     const s = await muat(), t = s.t, asas = { buka: terbuka(s), untuk: t.untuk, tutup: t.tutup };
     if (!asas.buka) return asas;
@@ -288,9 +289,10 @@ export function buatPanggil({ db, stor, garam }) {
     await ubahTetapan(() => ({ barang: senarai }));
     return data();
   }
-  /* suis on/off: satu barang dalam borang, atau satu jadual saiz di page depan */
+  /* suis on/off: bayaran online, satu barang dalam borang, atau satu jadual saiz di page depan */
   async function onoff(q) {
     await ubahTetapan((t, s) => {
+      if (q.jenis === 'online') return { online: !!q.buka };
       if (q.jenis === 'jadual') {
         if (!JADUAL_SAIZ.includes(q.id)) tolak('Jadual saiz tak dijumpai');
         return { jadual: JADUAL_SAIZ.filter(j => j === q.id ? !!q.buka : t.jadual.includes(j)) };
