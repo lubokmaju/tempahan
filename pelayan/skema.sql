@@ -195,9 +195,25 @@ begin
   return found;
 end $$;
 
+-- senarai murid semasa: nama sahaja, untuk admin sahaja
+create table public.tb_murid (
+  id bigint generated always as identity primary key,
+  nama text not null unique check (nama <> '')
+);
+alter table public.tb_murid enable row level security;
+-- tambah (nama yang dah ada dilangkau) atau buang seorang, kemudian pulangkan senarai penuh
+create function public.tb_murid_ubah(p_tambah text[] default '{}', p_buang bigint default null) returns jsonb language plpgsql set search_path = '' as $$
+declare b int;
+begin
+  delete from public.tb_murid where id = p_buang;
+  insert into public.tb_murid (nama) select distinct x from unnest(p_tambah) x on conflict (nama) do nothing;
+  get diagnostics b = row_count;
+  return jsonb_build_object('baru', b, 'murid', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'nama', m.nama) order by m.nama), '[]') from public.tb_murid m));
+end $$;
+
 -- tutup kepada orang luar, buka kepada server sahaja
-revoke all on public.tb_tetapan, public.tb_pusingan, public.tb_order, public.tb_item, public.tb_sesi, public.tb_cubaan from anon, authenticated;
-grant select, insert, update, delete on public.tb_tetapan, public.tb_pusingan, public.tb_order, public.tb_item, public.tb_sesi, public.tb_cubaan to service_role;
+revoke all on public.tb_tetapan, public.tb_pusingan, public.tb_order, public.tb_item, public.tb_sesi, public.tb_cubaan, public.tb_murid from anon, authenticated;
+grant select, insert, update, delete on public.tb_tetapan, public.tb_pusingan, public.tb_order, public.tb_item, public.tb_sesi, public.tb_cubaan, public.tb_murid to service_role;
 do $$
 declare f regprocedure;
 begin

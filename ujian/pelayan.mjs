@@ -29,6 +29,7 @@ export async function mula() {
       const u = new URL(q.url, 'http://x');
       if (u.pathname.startsWith('/stor/')) { const f = fail.get(u.pathname.slice(6)); if (!f) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', f.jenis); return r.end(Buffer.from(f.isi)); }
       if (q.method === 'POST') { let b = ''; for await (const c of q) b += c; r.setHeader('content-type', 'application/json'); return r.end(await panggil(b, '10.0.0.1')); }
+      if (u.pathname.startsWith('/tempahan/pdf/')) { r.setHeader('content-type', 'text/javascript'); return r.end(fs.readFileSync(D + u.pathname.slice(10))); }
       r.setHeader('content-type', 'text/html'); r.end(bina(k.asas + '/fn'));
     }).listen(0, () => { k.asas = 'http://localhost:' + sv.address().port; ok(k.asas + '/tempahan/'); });
   });

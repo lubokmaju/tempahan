@@ -6,7 +6,7 @@ Borang tempahan baju sekolah untuk ibu bapa, dengan halaman admin dan halaman gu
 - Admin: https://lubokmaju.github.io/tempahan/?admin=1
 - Guru: https://lubokmaju.github.io/tempahan/?guru=1
 
-Repo ini simpan kod dan gambar baju sahaja. Order, telefon, resit, harga dan kata laluan disimpan dalam Supabase, bukan di sini.
+Repo ini simpan kod dan gambar baju sahaja. Order, nama murid, telefon, resit, harga dan kata laluan disimpan dalam Supabase, bukan di sini.
 
 | Fail | Guna |
 | --- | --- |
@@ -14,6 +14,7 @@ Repo ini simpan kod dan gambar baju sahaja. Order, telefon, resit, harga dan kat
 | `sumber/` | Kod halaman dan gambar |
 | `pelayan/skema.sql`, `pelayan/stor.sql` | Jadual, fungsi dan simpanan fail Supabase |
 | `pelayan/index.ts`, `pelayan/logik.js` | Edge Function `panggil` (verify_jwt: false, semakan log masuk dibuat dalam `logik.js`) |
+| `pdf/` | pdf.js (Mozilla, Apache-2.0), dimuat hanya bila admin muat naik senarai murid dalam PDF |
 | `ujian/` | `npm i && npm run uji` (perlukan Playwright). Semua data ujian rekaan |
 
 ## Kali pertama atau lupa kata laluan admin

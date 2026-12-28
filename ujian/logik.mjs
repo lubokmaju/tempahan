@@ -11,7 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 await uji('orang luar (anon, authenticated) tak boleh baca jadual atau panggil fungsi', async () => {
   const jadual = (await S.pemilik("select tablename from pg_tables where schemaname='public'")).map(x => x.tablename), fungsi = (await S.pemilik("select oid::regprocedure::text f from pg_proc where pronamespace='public'::regnamespace")).map(x => x.f);
-  assert.equal(jadual.length, 6); assert.equal(fungsi.length, 14);
+  assert.equal(jadual.length, 7); assert.equal(fungsi.length, 15);
   for (const r of ['anon', 'authenticated']) { for (const j of jadual) assert.deepEqual((await S.pemilik('select has_table_privilege($1,$2,$3) a', [r, 'public.' + j, 'select,insert,update,delete']))[0].a, false, j); for (const f of fungsi) assert.equal((await S.pemilik('select has_function_privilege($1,$2,$3) a', [r, f, 'execute']))[0].a, false, r + ' ' + f); }
   assert.equal((await S.pemilik("select count(*)::int n from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity"))[0].n, 0);
   assert.equal((await S.pemilik("select has_function_privilege('service_role','tb_kod_baru()','execute') a"))[0].a, false);
@@ -27,7 +27,7 @@ await uji('kod sekali guna: pilih kata laluan sendiri, kod tak boleh diguna dua 
 });
 await uji('kata laluan, token dan kod tak disimpan sebagai teks biasa', async () => { const s = JSON.stringify([await S.pemilik('select * from tb_tetapan'), await S.pemilik('select * from tb_sesi')]); assert(!s.includes(kata) && !s.includes(tk) && !s.includes(kodLama.replaceAll('-', ''))); });
 await uji('semua tindakan admin perlukan token', async () => {
-  for (const a of ['data', 'eksport', 'status', 'padam', 'rumah', 'borang', 'barang', 'onoff', 'guru', 'tetapan', 'qr', 'slaid', 'baru', 'kata', 'gambar', 'keluar']) for (const token of [undefined, '', 'x', null, {}]) assert.equal((await no({ a, token }, /Log masuk/)).kod, 'log');
+  for (const a of ['data', 'eksport', 'status', 'padam', 'rumah', 'borang', 'barang', 'onoff', 'guru', 'tetapan', 'murid', 'qr', 'slaid', 'baru', 'kata', 'gambar', 'keluar']) for (const token of [undefined, '', 'x', null, {}]) assert.equal((await no({ a, token }, /Log masuk/)).kod, 'log');
   for (const a of ['constructor', '__proto__', 'toString', undefined]) await no({ a }, /tak dikenali/);
 });
 await uji('borang dibuka; modal tidak bocor kepada ibu bapa', async () => { await A({ a: 'borang', buka: true }); await A({ a: 'tetapan', untuk: 'Tahun 1 2027', kelas: '1 Mawar, 1 Melur\n1 Mawar', bank: 'Bank', akaun: '0011', nama: 'N' }); const i = await ok({ a: 'info' }); assert(i.buka); assert(!/modal|untung/.test(JSON.stringify(i))); assert.deepEqual(i.kelas, ['1 Mawar', '1 Melur']); assert.deepEqual(i.barang.map(b => b.harga), BARANG.map(b => b.harga)); assert.equal(i.bayar.akaun, '0011'); });
@@ -64,6 +64,11 @@ await uji('padam: hanya order batal, resit dan barang ikut dibuang, nombor tak d
   await no({ a: 'padam', token: tk, no: [a.no] }, /dah dibatalkan/); for (const x of [undefined, [], 'B001', {}]) await no({ a: 'padam', token: tk, no: x }, /Pilih order/);
   await A({ a: 'status', no: a.no, status: 'Batal' }); const d = await A({ a: 'padam', no: [a.no, b.no] }); assert(!d.order.some(o => o.no === a.no) && d.order.some(o => o.no === b.no)); assert.equal(fl(), bil - 1); assert((await item()) < i0); await no({ a: 'padam', token: tk, no: [a.no] }, /dah dibatalkan/);
   const c = await ok(pesan({ anak: 'Seterusnya' })); assert(+c.no.slice(1) > +b.no.slice(1)); for (const x of [b, c]) await A({ a: 'status', no: x.no, status: 'Batal' }); await A({ a: 'padam', no: [b.no, c.no] });
+});
+await uji('murid: tambah pukal, langkau yang sama, buang seorang, tak bocor kepada parents', async () => {
+  let d = await A({ a: 'murid' }); assert.deepEqual(d, { baru: 0, murid: [] }); d = await A({ a: 'murid', tambah: ['Citra  binti X', ' =ali bin Y', 'ALI BIN Y', '', "SA'ID AT-T"] }); assert.equal(d.baru, 3); assert.deepEqual(d.murid.map(m => m.nama), ['ALI BIN Y', 'CITRA BINTI X', "SA'ID AT-T"]);
+  d = await A({ a: 'murid', tambah: ['Ali bin Y', 'Dina'] }); assert.equal(d.baru, 1); assert.equal(d.murid.length, 4); d = await A({ a: 'murid', buang: d.murid[0].id }); assert.deepEqual([d.baru, d.murid.length], [0, 3]); assert(!d.murid.some(m => m.nama === 'ALI BIN Y'));
+  for (const tambah of [[], ['', ' ']]) await no({ a: 'murid', token: tk, tambah }, /Isi nama/); await no({ a: 'murid', token: tk, tambah: 'x' }, /tak sah/); await no({ a: 'murid', token: tk, tambah: Array.from({ length: 1001 }, (_, i) => 'M' + i) }, /1000/); assert(!JSON.stringify([await ok({ a: 'info' }), await A({ a: 'data' })]).includes('CITRA'));
 });
 let gt; await uji('guru: PIN, senarai tanpa telefon/resit/modal, tanda dan batal tunai', async () => {
   await no({ a: 'guruMasuk', nama: 'Cikgu Aina', pin: '271845' }, /belum dibuka/); for (const pin of ['12345', 'abcdef', null]) await no({ a: 'guru', token: tk, pin }, /6 nombor/); for (const pin of ['111111', '123456']) await no({ a: 'guru', token: tk, pin }, /mudah/); await A({ a: 'guru', pin: '271845' });

@@ -318,6 +318,13 @@ export function buatPanggil({ db, stor, garam }) {
     await ubahTetapan(() => ({ untuk: bersih(q.untuk, 40) || UNTUK_ASAL, kelas, tutup, bank: bersih(q.bank, 40), akaun: bersih(q.akaun, 40), nama: bersih(q.nama, 60) }));
     return data();
   }
+  /* senarai nama murid semasa. Tak pernah dihantar kepada ibu bapa atau guru. */
+  async function murid(q) {
+    const nama = q.tambah === undefined ? [] : Array.isArray(q.tambah) ? [...new Set(q.tambah.map(s => bersih(s, 100).replace(/\s+/g, ' ').toUpperCase()).filter(Boolean))] : tolak('Senarai nama tak sah');
+    if (nama.length > 1000) tolak('Had 1000 nama sekali tambah');
+    if (q.tambah && !nama.length) tolak('Isi nama murid dulu');
+    return db('tb_murid_ubah', { p_tambah: nama, p_buang: Number.isInteger(q.buang) ? q.buang : null });
+  }
   async function simpanGambar(fail, folder) {
     const f = semakFail(fail);
     if (f.ext === 'pdf') tolak('Pilih gambar, bukan PDF');
@@ -360,7 +367,7 @@ export function buatPanggil({ db, stor, garam }) {
 
   /* ---------- satu pintu masuk. Masuk dan keluar sebagai teks JSON. ---------- */
   const AWAM = { info, galeri, hantar, semak, resit, masuk, kod, guruMasuk }, GURU = { guruData, guruTanda };
-  const ADMIN = { data, eksport, status, padam, rumah, borang, barang, onoff, guru, tetapan, qr, slaid, baru, kata, gambar, keluar };
+  const ADMIN = { data, eksport, status, padam, rumah, borang, barang, onoff, guru, tetapan, murid, qr, slaid, baru, kata, gambar, keluar };
   return async function panggil(teks, alamat) {
     try {
       if (String(teks || '').length > 9e6) tolak('Fail terlalu besar');
