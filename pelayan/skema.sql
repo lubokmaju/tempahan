@@ -196,7 +196,7 @@ begin
   return found;
 end $$;
 
--- senarai murid semasa: nama sahaja, untuk admin sahaja
+-- senarai murid semasa: nama sahaja; ibu bapa hanya nampak nama yang sepadan dengan apa yang ditaip
 create table public.tb_murid (
   id bigint generated always as identity primary key,
   nama text not null unique check (nama <> '')

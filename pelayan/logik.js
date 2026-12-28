@@ -7,7 +7,7 @@ const SAIZ = {
 const JADUAL_SAIZ = ['seluar', 'kids', 'dewasa', 'muslimah'], UNTUK_ASAL = 'Tahun 1 2027', HAD_SLAID = 15;
 const CARTA = ['pendek', 'polo', 'polo-panjang', 'panjang', 'seluar', 'tali', 'tag', 'sukan-pendek', 'sukan-panjang', 'tiada'];
 const BELUM = 'Belum tahu', RUMAH = ['Ruby', 'Sapphire', 'Emerald', 'Zircon', BELUM];
-const ASAL = { untuk: UNTUK_ASAL, kelas: [], tutup: '', bank: '', akaun: '', nama: '', qr: '', online: false, slaid: [], jadual: ['seluar', 'kids', 'dewasa'], barang: [] };
+const ASAL = { untuk: UNTUK_ASAL, kelas: [], tutup: '', bank: '', akaun: '', nama: '', qr: '', online: false, cadang: true, slaid: [], jadual: ['seluar', 'kids', 'dewasa'], barang: [] };
 
 const tolak = (mesej, kod = 'tolak') => { throw Object.assign(new Error(mesej), { kod }); };
 /* Buang aksara kawalan, dan tanda di depan yang Excel boleh baca sebagai formula. */
@@ -21,6 +21,10 @@ const cincangKata = async (kata, garam) => {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(kata), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(garam), iterations: 200000 }, k, 256));
 };
+/* cari nama murid: ejaan Muhammad dan Nur yang biasa dianggap sama */
+const kataNama = s => s.toUpperCase().replace(/['\u2018\u2019`]/g, '').split(/[^\p{L}]+/u).filter(Boolean);
+const ejaan = t => /^(M[OU]?HD|MD)$/.test(t) ? 'MUHAMMAD' : /^NOO?R$/.test(t) ? 'NUR' : t.replace(/^M[OU]HAM+([AE]?)/, (_, v) => 'MUHAMM' + (v && 'A'));
+const HAD_CADANG = 8;
 const tulisItem = x => x.nama + (x.saiz ? ' ' + x.saiz : '') + ' x' + x.n;
 
 export function buatPanggil({ db, stor, garam }) {
@@ -102,13 +106,25 @@ export function buatPanggil({ db, stor, garam }) {
     const s = await muat(), t = s.t, asas = { buka: terbuka(s), untuk: t.untuk, tutup: t.tutup };
     if (!asas.buka) return asas;
     return {
-      ...asas, nama: s.k.nama, kelas: t.kelas, slaid: t.slaid.length, jadual: t.jadual, saiz: SAIZ, rumah: RUMAH, bayar: bayar(s),
+      ...asas, nama: s.k.nama, kelas: t.kelas, slaid: t.slaid.length, jadual: t.jadual, saiz: SAIZ, rumah: RUMAH, bayar: bayar(s), cadang: t.cadang,
       /* modal sengaja tidak dihantar */
       barang: t.barang.filter(b => b.buka).map(b => ({ id: b.id, nama: b.nama, harga: b.harga, saiz: b.saiz, carta: b.carta }))
     };
   }
   const galeri = async () => ({ gambar: (await muat()).t.slaid.map(stor.awam) });
 
+  /* cadangan nama anak semasa ibu bapa menaip. Senarai penuh tak pernah dihantar: mesti ada 3 huruf, dan kalau terlalu ramai yang sepadan, tiada nama dihantar. */
+  async function cariNama(q, ip) {
+    const s = await muat(), taip = kataNama(bersih(q.nama)).filter(t => !/^(BT|BTE|BINTE)$/.test(t)), kosong = { nama: [], ramai: false, ada: false };
+    if (!terbuka(s) || !s.t.cadang || taip.join('').length < 3) return kosong;
+    await hadkan([['cari:' + ip, 300]]);
+    const { murid } = await db('tb_murid_ubah'), padan = (t, n) => n.startsWith(t) || ejaan(n).startsWith(ejaan(t));
+    const jumpa = murid.map(m => m.nama).filter(nama => {
+      const k = kataNama(nama), b = k.findIndex((x, i) => i && /^(BIN|BINTI|BT|BTE)$/.test(x)), anak = b < 0 ? k : k.slice(0, b);
+      return anak.some(n => padan(taip[0], n)) && taip.every(t => k.some(n => padan(t, n)));
+    });
+    return jumpa.length > HAD_CADANG ? { nama: [], ramai: true, ada: true } : { nama: jumpa, ramai: false, ada: murid.length > 0 };
+  }
   async function hantar(q, ip) {
     await hadkan([['hantar:' + ip, 60]]);
     const s = await muat(), t = s.t;
@@ -289,10 +305,10 @@ export function buatPanggil({ db, stor, garam }) {
     await ubahTetapan(() => ({ barang: senarai }));
     return data();
   }
-  /* suis on/off: bayaran online, satu barang dalam borang, atau satu jadual saiz di page depan */
+  /* suis on/off: bayaran online, cadangan nama anak, satu barang dalam borang, atau satu jadual saiz di page depan */
   async function onoff(q) {
     await ubahTetapan((t, s) => {
-      if (q.jenis === 'online') return { online: !!q.buka };
+      if (q.jenis === 'online' || q.jenis === 'cadang') return { [q.jenis]: !!q.buka };
       if (q.jenis === 'jadual') {
         if (!JADUAL_SAIZ.includes(q.id)) tolak('Jadual saiz tak dijumpai');
         return { jadual: JADUAL_SAIZ.filter(j => j === q.id ? !!q.buka : t.jadual.includes(j)) };
@@ -320,7 +336,7 @@ export function buatPanggil({ db, stor, garam }) {
     await ubahTetapan(() => ({ untuk: bersih(q.untuk, 40) || UNTUK_ASAL, kelas, tutup, bank: bersih(q.bank, 40), akaun: bersih(q.akaun, 40), nama: bersih(q.nama, 60) }));
     return data();
   }
-  /* senarai nama murid semasa. Tak pernah dihantar kepada ibu bapa atau guru. */
+  /* senarai nama murid semasa. Hanya cariNama yang hantar beberapa nama kepada ibu bapa. */
   async function murid(q) {
     const nama = q.tambah === undefined ? [] : Array.isArray(q.tambah) ? [...new Set(q.tambah.map(s => bersih(s, 100).replace(/\s+/g, ' ').toUpperCase()).filter(Boolean))] : tolak('Senarai nama tak sah');
     if (nama.length > 1000) tolak('Had 1000 nama sekali tambah');
@@ -370,7 +386,7 @@ export function buatPanggil({ db, stor, garam }) {
   async function baru(q) { await mulaPusingan(await muat(), q.nama); return data(); }
 
   /* ---------- satu pintu masuk. Masuk dan keluar sebagai teks JSON. ---------- */
-  const AWAM = { info, galeri, hantar, semak, resit, masuk, kod, guruMasuk }, GURU = { guruData, guruTanda };
+  const AWAM = { info, galeri, cariNama, hantar, semak, resit, masuk, kod, guruMasuk }, GURU = { guruData, guruTanda };
   const ADMIN = { data, eksport, status, padam, rumah, borang, barang, onoff, guru, tetapan, murid, qr, slaid, baru, kata, gambar, keluar };
   return async function panggil(teks, alamat) {
     try {
