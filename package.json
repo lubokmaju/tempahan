@@ -1,1 +1,1 @@
-{"name":"tempahan","private":true,"type":"module","scripts":{"bina":"node bina.cjs","uji":"node ujian/logik.mjs && node ujian/skrin.mjs"},"devDependencies":{"@electric-sql/pglite":"*"}}
+{"name":"tempahan","private":true,"type":"module","scripts":{"bina":"node bina.cjs","uji":"node ujian/logik.mjs && node ujian/padan.mjs && node ujian/skrin.mjs"},"devDependencies":{"@electric-sql/pglite":"*"}}

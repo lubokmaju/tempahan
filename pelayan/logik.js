@@ -323,7 +323,9 @@ export function buatPanggil({ db, stor, garam }) {
     const nama = q.tambah === undefined ? [] : Array.isArray(q.tambah) ? [...new Set(q.tambah.map(s => bersih(s, 100).replace(/\s+/g, ' ').toUpperCase()).filter(Boolean))] : tolak('Senarai nama tak sah');
     if (nama.length > 1000) tolak('Had 1000 nama sekali tambah');
     if (q.tambah && !nama.length) tolak('Isi nama murid dulu');
-    return db('tb_murid_ubah', { p_tambah: nama, p_buang: Number.isInteger(q.buang) ? q.buang : null });
+    /* padan: id murid yang admin pilih untuk satu order, atau 0 kalau murid itu tiada dalam senarai */
+    if (q.no !== undefined && !(Number.isInteger(q.padan) && q.padan >= 0)) tolak('Pilih nama murid');
+    return db('tb_murid_ubah', { p_tambah: nama, p_buang: Number.isInteger(q.buang) ? q.buang : null, p_no: q.no === undefined ? null : String(q.no), p_padan: q.no === undefined ? null : q.padan });
   }
   async function simpanGambar(fail, folder) {
     const f = semakFail(fail);

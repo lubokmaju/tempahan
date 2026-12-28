@@ -32,6 +32,7 @@ create table public.tb_order (
   jumlah numeric(10, 2) not null,
   cara text not null default '',
   oleh text not null default '',
+  murid_id bigint, -- pilihan admin: id dalam tb_murid, 0 = bukan dalam senarai, null = padan ikut nama
   unique (pusingan_id, no)
 );
 create table public.tb_item (
@@ -201,14 +202,18 @@ create table public.tb_murid (
   nama text not null unique check (nama <> '')
 );
 alter table public.tb_murid enable row level security;
--- tambah (nama yang dah ada dilangkau) atau buang seorang, kemudian pulangkan senarai penuh
-create function public.tb_murid_ubah(p_tambah text[] default '{}', p_buang bigint default null) returns jsonb language plpgsql set search_path = '' as $$
+-- tambah (nama yang dah ada dilangkau), buang seorang, atau padankan satu order dengan murid; kemudian pulangkan semuanya
+create function public.tb_murid_ubah(p_tambah text[] default '{}', p_buang bigint default null, p_no text default null, p_padan bigint default null) returns jsonb language plpgsql set search_path = '' as $$
 declare b int;
 begin
+  update public.tb_order set murid_id = null where murid_id = p_buang and p_buang > 0;
   delete from public.tb_murid where id = p_buang;
   insert into public.tb_murid (nama) select distinct x from unnest(p_tambah) x on conflict (nama) do nothing;
   get diagnostics b = row_count;
-  return jsonb_build_object('baru', b, 'murid', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'nama', m.nama) order by m.nama), '[]') from public.tb_murid m));
+  update public.tb_order o set murid_id = p_padan from public.tb_pusingan k where k.id = o.pusingan_id and k.kini and o.no = p_no;
+  return jsonb_build_object('baru', b,
+    'murid', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'nama', m.nama) order by m.nama), '[]') from public.tb_murid m),
+    'padan', (select coalesce(jsonb_object_agg(o.no, o.murid_id), '{}') from public.tb_order o join public.tb_pusingan k on k.id = o.pusingan_id where k.kini and o.murid_id is not null));
 end $$;
 
 -- tutup kepada orang luar, buka kepada server sahaja
